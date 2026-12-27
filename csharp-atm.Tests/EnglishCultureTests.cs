@@ -3,7 +3,7 @@ using System.Threading;
 
 namespace CsharpAtm.Tests;
 
-abstract class EnglishCultureTests
+public abstract class EnglishCultureTests
 {
     protected EnglishCultureTests()
     {
