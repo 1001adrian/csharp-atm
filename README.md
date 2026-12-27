@@ -1,14 +1,80 @@
-# C# Console Banking / ATM Simulator
+# 🏦 C# ATM Simulator — Domain-Driven Design + Object Calisthenics, Zero Comments, Tested in CI
 
 [![CI](https://github.com/1001adrian/csharp-atm/actions/workflows/ci.yml/badge.svg)](https://github.com/1001adrian/csharp-atm/actions/workflows/ci.yml)
+![C#](https://img.shields.io/badge/C%23-12-239120?logo=csharp&logoColor=white)
+![.NET](https://img.shields.io/badge/.NET-8.0-512BD4?logo=dotnet&logoColor=white)
+![xUnit](https://img.shields.io/badge/xUnit-46_tests-5C2D91)
+![DDD](https://img.shields.io/badge/Architecture-Domain--Driven_Design-0A66C2)
+![Object Calisthenics](https://img.shields.io/badge/Style-Object_Calisthenics-E34F26)
+![Comments](https://img.shields.io/badge/Comments-zero-success)
 
-> **About this project:** This is a teaching/study project created in December
-> 2026 as portfolio material. It is based on topics commonly taught in
-> Brazilian programming courses and on subjects I teach (web programming, REST
-> APIs, relational databases and C# for beginners). It is not production
-> software, has no clients, and was not developed over months. The evolution
-> described below — Object Calisthenics first, then Domain-Driven Design with
-> real robustness rules — also happened in December 2026, as study exercises.
+**A console ATM built the way production code should be built** — a rich
+domain aggregate protecting its own invariants, value objects instead of
+primitives, ports and adapters, an injectable clock, and a test suite that
+runs on every push. Small scope, serious engineering: this is the project
+where I practice — and teach — the design disciplines that keep banking
+rules correct.
+
+> **About this project (honest, up front):** teaching/study project created
+> in **December 2026** as portfolio material, based on topics from Brazilian
+> programming courses and subjects I teach (web programming, REST APIs,
+> relational databases, C# for beginners). Not production software, no
+> clients, not developed over months. The evolution below — Object
+> Calisthenics first, then Domain-Driven Design with real robustness rules,
+> then automated tests + CI — all happened in December 2026 as study
+> exercises. Small and recent, and deliberately engineered well beyond what
+> its size requires.
+
+## ✨ Highlights
+
+| | |
+| --- | --- |
+| 🧠 **Rich domain model** | `BankAccount` aggregate root guards every invariant: positive amounts, per-operation and daily withdrawal limits, PIN lockout, balance/history atomicity. No anemic entities, no getters. |
+| 🧱 **Value objects everywhere** | `Money` (decimal, never double), `AccountNumber`, `AccountHolder`, `PersonalIdentificationNumber`, `WithdrawalLimits` — invalid states are unrepresentable. |
+| 🔌 **Ports & adapters** | Domain declares `BankAccountRepository`; application declares `Clock`. Infrastructure plugs in `InMemoryBankAccountRepository` and `SystemClock`. Swap in a database without touching a rule. |
+| 🚫💬 **Zero comments** | The entire codebase — tests included — contains not a single comment. Names carry the explanation; if code needs a comment, it gets renamed or refactored. |
+| 🧪 **46 automated tests** | xUnit suite covering deposits, withdrawals, insufficient funds, both limits (including the calendar-day boundary), PIN lockout after 3 failures, statement rendering, validation and service behavior. |
+| 🤖 **CI on every push** | GitHub Actions builds the app and runs the full suite on `ubuntu-latest` with .NET 8 — see the badge above. |
+| 🕐 **Time is injected** | Domain methods receive timestamps; tests substitute a fixed clock and assert exact statement times and day boundaries. No hidden `DateTime.Now` in the domain. |
+| 🛡️ **Security-minded details** | Generic "Invalid account number or PIN." (login never reveals whether an account exists); failed PIN attempts are persisted via `Save` in a `finally` block, so lockout would survive restarts with a real repository. |
+
+## 🏗️ Architecture
+
+Dependencies point inward. The domain knows nothing about consoles, clocks
+or storage; presentation only does I/O; `Program.cs` is the single
+composition root that knows every layer.
+
+```mermaid
+flowchart TB
+    subgraph Presentation["🖥️ Presentation — console I/O only"]
+        ATM[AutomatedTellerMachine]
+        Login[LoginPrompt]
+        Processor[TransactionProcessor]
+        Menu[MenuChoice / MenuOptions]
+    end
+    subgraph Application["⚙️ Application — use-case orchestration, no rules"]
+        Service[BankingApplicationService]
+        ClockPort{{"Clock (port)"}}
+    end
+    subgraph Domain["🧠 Domain — the rules live here"]
+        Account[BankAccount<br/>aggregate root]
+        Values[Money · AccountNumber · AccountHolder<br/>PersonalIdentificationNumber · WithdrawalLimits]
+        History[TransactionHistory / TransactionRecord]
+        Auth[PinAuthentication]
+        RepoPort{{"BankAccountRepository (port)"}}
+    end
+    subgraph Infrastructure["🔌 Infrastructure — adapters"]
+        Repo[InMemoryBankAccountRepository]
+        SysClock[SystemClock]
+    end
+    Program[Program.cs<br/>composition root + demo seed]
+    Presentation --> Application
+    Application --> Domain
+    Repo -. implements .-> RepoPort
+    SysClock -. implements .-> ClockPort
+    Program --> Presentation
+    Program --> Infrastructure
+```
 
 ## What it does
 
@@ -16,38 +82,77 @@ A console ATM over a single demo account (holder "Ana", account `1001`,
 opening balance 500, demo PIN `1234` — teaching credentials only, hard-coded
 in the composition root, `Program.cs`):
 
-- PIN authentication with at most 3 failed attempts, then the account locks
-- Deposit, withdrawal, balance inquiry and statement from a menu
-- Statement/history: opening balance, deposits and withdrawals, each entry
+- 🔐 PIN authentication with at most 3 failed attempts, then the account locks
+- 💵 Deposit, withdrawal, balance inquiry and statement from a menu
+- 🧾 Statement/history: opening balance, deposits and withdrawals, each entry
   with date/time, signed amount and the resulting balance
-- Withdrawal limits: at most 1,000 per operation and 2,000 per calendar day
-- Complete input validation: empty, non-numeric, zero, negative and
+- 🚧 Withdrawal limits: at most 1,000 per operation and 2,000 per calendar day
+- ✅ Complete input validation: empty, non-numeric, zero, negative and
   more-than-two-decimal-place amounts are rejected with consistent
   `Error: ...` messages, and a rejected operation never changes the balance
   or the history
-- Money is `decimal`, never `double`; amounts are parsed and formatted in the
-  current culture (so `250.50` in en-US, `250,50` in pt-BR)
+- 🪙 Money is `decimal`, never `double`; amounts are parsed and formatted in
+  the current culture (so `250.50` in en-US, `250,50` in pt-BR)
 
-## How to run
+## ▶️ How to run
+
+Requires the [.NET 8 SDK](https://dotnet.microsoft.com/download).
 
 ```bash
-dotnet run   # requires the .NET SDK; demo account 1001, PIN 1234
-dotnet test csharp-atm.Tests/csharp-atm.Tests.csproj   # xUnit test suite
+git clone https://github.com/1001adrian/csharp-atm.git
+cd csharp-atm
+dotnet run                                          # demo account 1001, PIN 1234
+dotnet test csharp-atm.Tests/csharp-atm.Tests.csproj  # 46 xUnit tests
 ```
 
-> **Compilation note (honest):** this code was written and evolved in
-> December 2026 on a machine with no .NET SDK and no other C# compiler
-> (`dotnet`, `mcs`, `csc` and `mono` were all verified absent), so it was
-> originally only manually reviewed, never compiled locally. That gap is
-> now closed by continuous integration: every push to `main` builds the
-> project and runs the xUnit suite in `csharp-atm.Tests/` on GitHub Actions
-> (see the CI badge above and `.github/workflows/ci.yml`). The tests cover
-> the core scenarios documented below — deposits, withdrawals, insufficient
-> funds, the 1,000-per-operation and 2,000-per-day limits (including the
-> calendar-day boundary), PIN lockout after 3 failed attempts, statement
-> rendering, input validation and the repository/application-service
-> behavior. It remains a December 2026 study project, not production
-> software.
+## 🎯 Design decisions
+
+1. **The aggregate is the only door.** Every state change goes through
+   `BankAccount` (`Deposit`, `Withdraw`, `Authenticate`), so invariants —
+   limits, funds, lockout, balance/history consistency — are enforced in
+   exactly one place, tell-don't-ask style.
+2. **Check order is a business rule.** Withdrawals validate positivity →
+   per-operation limit → daily limit → funds, in that order, and the tests
+   pin that order down (withdrawing 1,000.01 from a 500 balance reports the
+   limit, not insufficient funds).
+3. **Rejected operations change nothing.** Balance and history move together
+   or not at all; tests assert the statement is byte-identical after a
+   rejection.
+4. **Failed logins are state too.** Authentication saves in a `finally`
+   block, so the failure counter persists even when authentication throws —
+   verified by a recording-repository test double.
+5. **No primitive obsession.** Amounts, account numbers, holders and PINs
+   are types with validation in their constructors; the PIN object never
+   exposes its code, it only answers `Matches(candidate)`.
+6. **Object Calisthenics as a forcing function.** One indentation level, no
+   `else`, first-class collections, no abbreviations, no getters — kept
+   wherever they don't fight the domain model, with the deliberate
+   exceptions documented below.
+7. **Tests read like the spec.** Test names are sentences
+   (`DailyLimitOnlySumsWithdrawalsFromTheSameCalendarDay`), no comments,
+   one behavior per test, culture pinned to en-US so money formatting
+   assertions are deterministic anywhere.
+
+## ⚠️ Honest limitations
+
+- **Study project, December 2026.** One bounded context, one demo account,
+  no clients, no production use — the depth is in the design, not the scope.
+- **In-memory persistence.** Restarting reseeds the demo account and resets
+  the PIN lock. The repository port is exactly where a real database
+  adapter would go.
+- **Demo credentials.** The PIN is a plain value object for teaching; a
+  real system would store a salted hash outside the domain model. No
+  transfers, fees, interest, cards or multi-currency — explicitly out of
+  the bounded context (see below).
+- **Compiled in CI, not on the dev machine.** The code was written on a
+  machine with no .NET SDK (`dotnet`, `mcs`, `csc`, `mono` all verified
+  absent) and originally only manually reviewed. That gap is closed:
+  GitHub Actions compiles the project and runs all 46 tests on every push
+  to `main` (`.github/workflows/ci.yml`), and the badge at the top shows
+  the current status.
+- **Console-session scenarios** (menu choices, EOF handling) are documented
+  in the scenario tables below; the domain/application scenarios are the
+  automated ones.
 
 ### Example session
 
