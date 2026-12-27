@@ -3,4 +3,9 @@
     <OutputType>Exe</OutputType>
     <TargetFramework>net8.0</TargetFramework>
   </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="csharp-atm.Tests/**/*.cs" />
+    <None Remove="csharp-atm.Tests/**/*" />
+    <InternalsVisibleTo Include="csharp-atm.Tests" />
+  </ItemGroup>
 </Project>

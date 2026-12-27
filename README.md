@@ -1,5 +1,7 @@
 # C# Console Banking / ATM Simulator
 
+[![CI](https://github.com/1001adrian/csharp-atm/actions/workflows/ci.yml/badge.svg)](https://github.com/1001adrian/csharp-atm/actions/workflows/ci.yml)
+
 > **About this project:** This is a teaching/study project created in December
 > 2026 as portfolio material. It is based on topics commonly taught in
 > Brazilian programming courses and on subjects I teach (web programming, REST
@@ -30,20 +32,22 @@ in the composition root, `Program.cs`):
 
 ```bash
 dotnet run   # requires the .NET SDK; demo account 1001, PIN 1234
+dotnet test csharp-atm.Tests/csharp-atm.Tests.csproj   # xUnit test suite
 ```
 
-> **Compilation limitation (honest note):** this code was written and evolved
-> in December 2026 on a machine with no .NET SDK and no other C# compiler
+> **Compilation note (honest):** this code was written and evolved in
+> December 2026 on a machine with no .NET SDK and no other C# compiler
 > (`dotnet`, `mcs`, `csc` and `mono` were all verified absent), so it was
-> **not compiled and no automated tests were run**. Instead it went through a
-> rigorous manual review: balanced braces/parentheses in every file, one type
-> per file, every `using` and namespace cross-checked, every method call
-> matched against its declaration (name, parameter count and types), return
-> types checked, and only conservative C# used (file-scoped namespaces and
-> expression-bodied members need C# 10+, which the `net8.0` target provides).
-> The conceptual test scenarios below document the expected behavior until a
-> machine with the SDK can turn them into automated tests. If you compile it
-> and find an issue, please report it.
+> originally only manually reviewed, never compiled locally. That gap is
+> now closed by continuous integration: every push to `main` builds the
+> project and runs the xUnit suite in `csharp-atm.Tests/` on GitHub Actions
+> (see the CI badge above and `.github/workflows/ci.yml`). The tests cover
+> the core scenarios documented below — deposits, withdrawals, insufficient
+> funds, the 1,000-per-operation and 2,000-per-day limits (including the
+> calendar-day boundary), PIN lockout after 3 failed attempts, statement
+> rendering, input validation and the repository/application-service
+> behavior. It remains a December 2026 study project, not production
+> software.
 
 ### Example session
 
@@ -243,11 +247,15 @@ rules are kept wherever they do not fight the domain model:
    are behavior-shaped (`IsLocked`, `HasNumber`, `DescribeBalance`), never
    raw state exposure.
 
-## Conceptual test scenarios
+## Test scenarios
 
-No SDK is available on the development machine (see the compilation note),
-so these are documented scenarios with expected results, ready to become
-automated tests. Unless stated otherwise, setup is the demo seed: account
+These scenarios document the expected behavior. The core ones (deposits,
+withdrawals, insufficient funds, both withdrawal limits and the day
+boundary, PIN lockout, statement, validation, repository and
+application-service behavior) are automated as xUnit tests in
+`csharp-atm.Tests/` and run in CI on every push; the console-session ones
+(menu choices, EOF handling) remain documented scenarios. Unless stated
+otherwise, setup is the demo seed: account
 `1001`, PIN `1234`, opening balance 500, limits 1,000/operation and
 2,000/day. "History unchanged" means no new record and the same balance.
 
@@ -302,13 +310,15 @@ automated tests. Unless stated otherwise, setup is the demo seed: account
 1. Initial teaching version: menu loop over an account with holder "Ana" and
    balance 500.
 2. Object Calisthenics refactor: nine rules applied, same behavior.
-3. This evolution: DDD structure (bounded context, ubiquitous language,
-   aggregate with protected invariants, value objects, repository and clock
-   ports with in-memory/system adapters, application service) merged with
-   the calisthenics, plus statement/history, withdrawal limits, PIN lockout
+3. DDD structure (bounded context, ubiquitous language, aggregate with
+   protected invariants, value objects, repository and clock ports with
+   in-memory/system adapters, application service) merged with the
+   calisthenics, plus statement/history, withdrawal limits, PIN lockout
    and complete input validation.
+4. Automated tests and CI: an xUnit suite in `csharp-atm.Tests/` covering
+   the core scenarios above, built and run on GitHub Actions on every push
+   to `main` — which is also where the code is compiled, since the
+   development machine has no .NET SDK (see the compilation note).
 
 All of it is study/portfolio work from December 2026 — no clients, no
-production use, and (see above) not yet compiled for lack of an SDK on the
-development machine. The next honest step is compiling it and converting the
-conceptual scenarios into automated tests.
+production use.
