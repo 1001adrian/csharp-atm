@@ -18,7 +18,8 @@ class Money
     {
         if (string.IsNullOrWhiteSpace(text)) throw new FormatException("Invalid amount.");
         string trimmedText = text.Trim();
-        bool parsed = decimal.TryParse(trimmedText, NumberStyles.Number, CultureInfo.CurrentCulture, out decimal value);
+        NumberStyles styles = NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign | NumberStyles.AllowLeadingWhite | NumberStyles.AllowTrailingWhite;
+        bool parsed = decimal.TryParse(trimmedText, styles, CultureInfo.CurrentCulture, out decimal value);
         if (!parsed) throw new FormatException("Invalid amount.");
         if (value != decimal.Round(value, 2)) throw new FormatException("Amount must have at most two decimal places.");
         return new Money(value);
