@@ -3,7 +3,7 @@
 [![CI](https://github.com/1001adrian/csharp-atm/actions/workflows/ci.yml/badge.svg)](https://github.com/1001adrian/csharp-atm/actions/workflows/ci.yml)
 ![C#](https://img.shields.io/badge/C%23-12-239120?logo=csharp&logoColor=white)
 ![.NET](https://img.shields.io/badge/.NET-8.0-512BD4?logo=dotnet&logoColor=white)
-![xUnit](https://img.shields.io/badge/xUnit-46_tests-5C2D91)
+![xUnit](https://img.shields.io/badge/xUnit-60_tests-5C2D91)
 ![DDD](https://img.shields.io/badge/Architecture-Domain--Driven_Design-0A66C2)
 ![Object Calisthenics](https://img.shields.io/badge/Style-Object_Calisthenics-E34F26)
 ![Comments](https://img.shields.io/badge/Comments-zero-success)
@@ -33,7 +33,7 @@ rules correct.
 | 🧱 **Value objects everywhere** | `Money` (decimal, never double), `AccountNumber`, `AccountHolder`, `PersonalIdentificationNumber`, `WithdrawalLimits` — invalid states are unrepresentable. |
 | 🔌 **Ports & adapters** | Domain declares `BankAccountRepository`; application declares `Clock`. Infrastructure plugs in `InMemoryBankAccountRepository` and `SystemClock`. Swap in a database without touching a rule. |
 | 🚫💬 **Zero comments** | The entire codebase — tests included — contains not a single comment. Names carry the explanation; if code needs a comment, it gets renamed or refactored. |
-| 🧪 **46 automated tests** | xUnit suite covering deposits, withdrawals, insufficient funds, both limits (including the calendar-day boundary), PIN lockout after 3 failures, statement rendering, validation and service behavior. |
+| 🧪 **60 automated tests** | xUnit suite covering deposits, withdrawals, insufficient funds, both limits (including the calendar-day boundary), PIN lockout after 3 failures, statement rendering, validation, culture-aware money parsing (pt-BR and en-US, ambiguous separators rejected) and service behavior. |
 | 🤖 **CI on every push** | GitHub Actions builds the app and runs the full suite on `ubuntu-latest` with .NET 8 — see the badge above. |
 | 🕐 **Time is injected** | Domain methods receive timestamps; tests substitute a fixed clock and assert exact statement times and day boundaries. No hidden `DateTime.Now` in the domain. |
 | 🛡️ **Security-minded details** | Generic "Invalid account number or PIN." (login never reveals whether an account exists); failed PIN attempts are persisted via `Save` in a `finally` block, so lockout would survive restarts with a real repository. |
@@ -92,7 +92,9 @@ in the composition root, `Program.cs`):
   `Error: ...` messages, and a rejected operation never changes the balance
   or the history
 - 🪙 Money is `decimal`, never `double`; amounts are parsed and formatted in
-  the current culture (so `250.50` in en-US, `250,50` in pt-BR)
+  the current culture (so `250.50` in en-US, `250,50` in pt-BR), and
+  thousands separators are rejected instead of guessed — typing `10.50` in
+  pt-BR or `10,50` in en-US is an error, never a silent 1050
 
 ## ▶️ How to run
 
@@ -102,7 +104,7 @@ Requires the [.NET 8 SDK](https://dotnet.microsoft.com/download).
 git clone https://github.com/1001adrian/csharp-atm.git
 cd csharp-atm
 dotnet run                                          # demo account 1001, PIN 1234
-dotnet test csharp-atm.Tests/csharp-atm.Tests.csproj  # 46 xUnit tests
+dotnet test csharp-atm.Tests/csharp-atm.Tests.csproj  # 60 xUnit tests
 ```
 
 ## 🎯 Design decisions
@@ -130,7 +132,8 @@ dotnet test csharp-atm.Tests/csharp-atm.Tests.csproj  # 46 xUnit tests
    exceptions documented below.
 7. **Tests read like the spec.** Test names are sentences
    (`DailyLimitOnlySumsWithdrawalsFromTheSameCalendarDay`), no comments,
-   one behavior per test, culture pinned to en-US so money formatting
+   one behavior per test, culture pinned explicitly (en-US by default; the
+   money-parsing tests also pin pt-BR) so money formatting and parsing
    assertions are deterministic anywhere.
 
 ## ⚠️ Honest limitations
@@ -144,12 +147,10 @@ dotnet test csharp-atm.Tests/csharp-atm.Tests.csproj  # 46 xUnit tests
   real system would store a salted hash outside the domain model. No
   transfers, fees, interest, cards or multi-currency — explicitly out of
   the bounded context (see below).
-- **Compiled in CI, not on the dev machine.** The code was written on a
-  machine with no .NET SDK (`dotnet`, `mcs`, `csc`, `mono` all verified
-  absent) and originally only manually reviewed. That gap is closed:
-  GitHub Actions compiles the project and runs all 46 tests on every push
-  to `main` (`.github/workflows/ci.yml`), and the badge at the top shows
-  the current status.
+- **Built and tested in CI on every push.** GitHub Actions compiles the
+  project and runs all 60 tests on every push to `main`
+  (`.github/workflows/ci.yml`), and the badge at the top shows the current
+  status. Building locally requires the .NET 8 SDK (see "How to run").
 - **Console-session scenarios** (menu choices, EOF handling) are documented
   in the scenario tables below; the domain/application scenarios are the
   automated ones.
@@ -356,8 +357,8 @@ rules are kept wherever they do not fight the domain model:
 
 These scenarios document the expected behavior. The core ones (deposits,
 withdrawals, insufficient funds, both withdrawal limits and the day
-boundary, PIN lockout, statement, validation, repository and
-application-service behavior) are automated as xUnit tests in
+boundary, PIN lockout, statement, validation, culture-aware money parsing,
+repository and application-service behavior) are automated as xUnit tests in
 `csharp-atm.Tests/` and run in CI on every push; the console-session ones
 (menu choices, EOF handling) remain documented scenarios. Unless stated
 otherwise, setup is the demo seed: account
@@ -409,6 +410,7 @@ otherwise, setup is the demo seed: account
 | 24 | `Money` value equality: parse `10.50` twice | The two instances are `Equals` with the same hash code; `Plus`/`Minus` return new instances and never mutate. |
 | 25 | Repository: save an account, save a new instance with the same number, then `FindByNumber` | Returns the latest saved instance (replace by identity, no duplicates). Unknown number throws the generic login error. |
 | 26 | Failed PIN attempt through the application service with a recording repository double | `Save` is still called (the `finally` block), so the incremented failure count would persist with a real repository. |
+| 27 | `Money.Parse` under pt-BR and en-US: `10,50` (pt-BR) and `10.50` (en-US) vs. `10.50` (pt-BR), `10,50` (en-US), `1.000,00` (pt-BR), `1,000.00` (en-US) | The culture's own decimal separator parses to 10.50; the other culture's separator and any thousands separator are rejected with "Invalid amount." instead of silently becoming 1050 or 1000. |
 
 ## Evolution (December 2026, honestly)
 
@@ -422,8 +424,7 @@ otherwise, setup is the demo seed: account
    and complete input validation.
 4. Automated tests and CI: an xUnit suite in `csharp-atm.Tests/` covering
    the core scenarios above, built and run on GitHub Actions on every push
-   to `main` — which is also where the code is compiled, since the
-   development machine has no .NET SDK (see the compilation note).
+   to `main`.
 
 All of it is study/portfolio work from December 2026 — no clients, no
 production use.
