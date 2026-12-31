@@ -29,6 +29,6 @@ class PersonalIdentificationNumber
 
     private void EnsureDigit(char character)
     {
-        if (!char.IsDigit(character)) throw new ArgumentException("PIN must contain digits only.");
+        if (character < '0' || character > '9') throw new ArgumentException("PIN must contain digits only.");
     }
 }

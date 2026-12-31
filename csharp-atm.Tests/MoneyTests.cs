@@ -42,4 +42,11 @@ public class MoneyTests : EnglishCultureTests
         FormatException exception = Assert.Throws<FormatException>(() => Money.Parse("10.999"));
         Assert.Equal("Amount must have at most two decimal places.", exception.Message);
     }
+
+    [Fact]
+    public void MoneyCannotHoldMoreThanTwoDecimalPlaces()
+    {
+        ArgumentException exception = Assert.Throws<ArgumentException>(() => new Money(10.999m));
+        Assert.Equal("Amount must have at most two decimal places.", exception.Message);
+    }
 }

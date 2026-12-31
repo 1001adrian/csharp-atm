@@ -78,4 +78,11 @@ public class AuthenticationTests : EnglishCultureTests
         ArgumentException exception = Assert.Throws<ArgumentException>(() => new PersonalIdentificationNumber("12a4"));
         Assert.Equal("PIN must contain digits only.", exception.Message);
     }
+
+    [Fact]
+    public void StoredPinMustContainAsciiDigitsOnly()
+    {
+        ArgumentException exception = Assert.Throws<ArgumentException>(() => new PersonalIdentificationNumber("\u0661\u0662\u0663\u0664"));
+        Assert.Equal("PIN must contain digits only.", exception.Message);
+    }
 }

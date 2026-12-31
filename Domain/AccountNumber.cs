@@ -27,6 +27,6 @@ class AccountNumber
 
     private void EnsureDigit(char character)
     {
-        if (!char.IsDigit(character)) throw new ArgumentException("Account number must contain digits only.");
+        if (character < '0' || character > '9') throw new ArgumentException("Account number must contain digits only.");
     }
 }

@@ -67,4 +67,14 @@ public class DepositAndWithdrawalTests : EnglishCultureTests
         Assert.Throws<ArgumentException>(() => account.Deposit(new Money(0m), DemoAccounts.OpeningMoment()));
         Assert.Equal(statementBefore, account.DescribeStatement());
     }
+
+    [Fact]
+    public void DepositBeyondTheDecimalRangeIsADomainErrorAndChangesNothing()
+    {
+        BankAccount account = DemoAccounts.Create();
+        string statementBefore = account.DescribeStatement();
+        InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() => account.Deposit(new Money(decimal.MaxValue), DemoAccounts.OpeningMoment()));
+        Assert.Equal("Amount is too large.", exception.Message);
+        Assert.Equal(statementBefore, account.DescribeStatement());
+    }
 }

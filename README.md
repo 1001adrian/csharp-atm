@@ -3,7 +3,7 @@
 [![CI](https://github.com/1001adrian/csharp-atm/actions/workflows/ci.yml/badge.svg)](https://github.com/1001adrian/csharp-atm/actions/workflows/ci.yml)
 ![C#](https://img.shields.io/badge/C%23-12-239120?logo=csharp&logoColor=white)
 ![.NET](https://img.shields.io/badge/.NET-8.0-512BD4?logo=dotnet&logoColor=white)
-![xUnit](https://img.shields.io/badge/xUnit-60_tests-5C2D91)
+![xUnit](https://img.shields.io/badge/xUnit-69_tests-5C2D91)
 ![DDD](https://img.shields.io/badge/Architecture-Domain--Driven_Design-0A66C2)
 ![Object Calisthenics](https://img.shields.io/badge/Style-Object_Calisthenics-E34F26)
 ![Comments](https://img.shields.io/badge/Comments-zero-success)
@@ -33,10 +33,10 @@ rules correct.
 | 🧱 **Value objects everywhere** | `Money` (decimal, never double), `AccountNumber`, `AccountHolder`, `PersonalIdentificationNumber`, `WithdrawalLimits` — invalid states are unrepresentable. |
 | 🔌 **Ports & adapters** | Domain declares `BankAccountRepository`; application declares `Clock`. Infrastructure plugs in `InMemoryBankAccountRepository` and `SystemClock`. Swap in a database without touching a rule. |
 | 🚫💬 **Zero comments** | The entire codebase — tests included — contains not a single comment. Names carry the explanation; if code needs a comment, it gets renamed or refactored. |
-| 🧪 **60 automated tests** | xUnit suite covering deposits, withdrawals, insufficient funds, both limits (including the calendar-day boundary), PIN lockout after 3 failures, statement rendering, validation, culture-aware money parsing (pt-BR and en-US, ambiguous separators rejected) and service behavior. |
+| 🧪 **69 automated tests** | xUnit suite covering deposits, withdrawals, insufficient funds, both limits (including the calendar-day boundary), PIN lockout after 3 failures, statement rendering, validation, culture-aware money parsing (pt-BR and en-US, ambiguous separators rejected), service behavior and the login prompt (failed logins look identical for known and unknown accounts). |
 | 🤖 **CI on every push** | GitHub Actions builds the app and runs the full suite on `ubuntu-latest` with .NET 8 — see the badge above. |
 | 🕐 **Time is injected** | Domain methods receive timestamps; tests substitute a fixed clock and assert exact statement times and day boundaries. No hidden `DateTime.Now` in the domain. |
-| 🛡️ **Security-minded details** | Generic "Invalid account number or PIN." (login never reveals whether an account exists); failed PIN attempts are persisted via `Save` in a `finally` block, so lockout would survive restarts with a real repository. |
+| 🛡️ **Security-minded details** | Every failed login prints the same generic "Invalid account number or PIN." with the attempts remaining, whether the account exists, the PIN is wrong or the account just locked (login never reveals whether an account exists — pinned by a test comparing both outputs); failed PIN attempts are persisted via `Save` in a `finally` block, so lockout would survive restarts with a real repository. |
 
 ## 🏗️ Architecture
 
@@ -104,7 +104,7 @@ Requires the [.NET 8 SDK](https://dotnet.microsoft.com/download).
 git clone https://github.com/1001adrian/csharp-atm.git
 cd csharp-atm
 dotnet run                                          # demo account 1001, PIN 1234
-dotnet test csharp-atm.Tests/csharp-atm.Tests.csproj  # 60 xUnit tests
+dotnet test csharp-atm.Tests/csharp-atm.Tests.csproj  # 69 xUnit tests
 ```
 
 ## 🎯 Design decisions
@@ -148,12 +148,12 @@ dotnet test csharp-atm.Tests/csharp-atm.Tests.csproj  # 60 xUnit tests
   transfers, fees, interest, cards or multi-currency — explicitly out of
   the bounded context (see below).
 - **Built and tested in CI on every push.** GitHub Actions compiles the
-  project and runs all 60 tests on every push to `main`
+  project and runs all 69 tests on every push to `main`
   (`.github/workflows/ci.yml`), and the badge at the top shows the current
   status. Building locally requires the .NET 8 SDK (see "How to run").
 - **Console-session scenarios** (menu choices, EOF handling) are documented
-  in the scenario tables below; the domain/application scenarios are the
-  automated ones.
+  in the scenario tables below; the domain/application scenarios and the
+  login prompt are the automated ones.
 
 ### Example session
 
@@ -191,7 +191,7 @@ locked account ends the session):
 ```text
 Account number: 1001
 PIN: 0000
-Error: Invalid PIN. 2 attempt(s) remaining.
+Error: Invalid account number or PIN. 2 attempt(s) remaining.
 PIN: 1234
 Authentication successful.
 1) Deposit  2) Withdraw  3) Balance  4) Statement  5) Exit
@@ -274,8 +274,9 @@ documented limitation of the teaching setup, not domain behavior.
   `InMemoryBankAccountRepository`. The domain never knows how accounts are
   stored, and `Save` replaces any previous version of the same account
   identity. An unknown number fails with the deliberately generic
-  "Invalid account number or PIN.", so login does not reveal whether an
-  account exists.
+  "Invalid account number or PIN.", and the login prompt maps every
+  authentication failure to that same message, so login does not reveal
+  whether an account exists.
 - **Application service — `BankingApplicationService`** orchestrates each use
   case (find aggregate → tell it what happened → save) and owns no business
   rules. Notably, authentication saves in a `finally` block, so a failed PIN
@@ -330,13 +331,14 @@ rules are kept wherever they do not fight the domain model:
 6. **Do not abbreviate** — `AutomatedTellerMachine`,
    `PersonalIdentificationNumber`, `BankingApplicationService`, `exception`,
    `amountText`, and other full names throughout.
-7. **Classes under 50 lines** — mostly kept (14 of 20 files are 7–45 lines).
+7. **Classes under 50 lines** — mostly kept (13 of 20 files are 7–45 lines).
    Relaxed where DDD asks for a coordinator or a rich aggregate, counting
    blank lines, `using`s and namespace: `BankAccount` (68, aggregate root
-   with its invariants), `LoginPrompt` (70) and `TransactionProcessor` (73,
+   with its invariants), `LoginPrompt` (79) and `TransactionProcessor` (73,
    presentation coordinators), `BankingApplicationService` (55, one method
    per use case), `TransactionRecord` (56) and
-   `InMemoryBankAccountRepository` (51). Splitting these further would
+   `InMemoryBankAccountRepository` (51) and `Money` (54, parsing,
+   two-decimal invariant and overflow handling). Splitting these further would
    scatter one use case or one invariant across classes just to hit a number.
 8. **At most two instance variables per class** — kept except where the
    domain model needs cohesion: the aggregate root `BankAccount` holds six
@@ -358,9 +360,10 @@ rules are kept wherever they do not fight the domain model:
 These scenarios document the expected behavior. The core ones (deposits,
 withdrawals, insufficient funds, both withdrawal limits and the day
 boundary, PIN lockout, statement, validation, culture-aware money parsing,
-repository and application-service behavior) are automated as xUnit tests in
-`csharp-atm.Tests/` and run in CI on every push; the console-session ones
-(menu choices, EOF handling) remain documented scenarios. Unless stated
+repository and application-service behavior, plus the login prompt) are
+automated as xUnit tests in `csharp-atm.Tests/` and run in CI on every
+push; the remaining console-session ones (menu choices, EOF handling)
+remain documented scenarios. Unless stated
 otherwise, setup is the demo seed: account
 `1001`, PIN `1234`, opening balance 500, limits 1,000/operation and
 2,000/day. "History unchanged" means no new record and the same balance.
@@ -370,12 +373,12 @@ otherwise, setup is the demo seed: account
 | # | Scenario | Expected result |
 | --- | --- | --- |
 | 1 | Correct account and PIN | "Authentication successful.", menu appears. |
-| 2 | Wrong PIN once, then correct PIN | "Error: Invalid PIN. 2 attempt(s) remaining.", then success; the failure count resets. |
-| 3 | Wrong PIN three times | Third failure: "Error: Account is locked after too many failed PIN attempts.", then "Session ended." |
+| 2 | Wrong PIN once, then correct PIN | "Error: Invalid account number or PIN. 2 attempt(s) remaining.", then success; the failure count resets. |
+| 3 | Wrong PIN three times | Third failure prints the same generic "Error: Invalid account number or PIN." (the lock is not announced, so it cannot confirm the account exists), then "Session ended." The aggregate is locked from then on. |
 | 4 | Correct PIN after lock (domain level: `Authenticate` on the locked aggregate) | Rejected with "Account is locked. Contact the bank to unlock it." The console ends the session at lock time, so there is no fourth prompt; restarting reseeds the in-memory demo (documented limitation). |
-| 5 | Unknown account number (e.g. `9999`), any PIN, three attempts | Each attempt: generic "Error: Invalid account number or PIN." (does not reveal the account does not exist), then "Session ended." |
+| 5 | Unknown account number (e.g. `9999`), any PIN, three attempts | Byte-identical output to a known account with a wrong PIN (scenarios 2–3): generic "Error: Invalid account number or PIN." with attempts remaining, then "Session ended." An automated test compares both outputs. |
 | 6 | Account number with letters, or empty | "Error: Account number must contain digits only." / "Error: Account number is required.", then "Session ended." without a PIN prompt. |
-| 7 | PIN with wrong length or letters as candidate | Counts as a failed attempt ("Invalid PIN. N attempt(s) remaining."); the stored PIN format is validated at construction (exactly 4 digits). |
+| 7 | PIN with wrong length or letters as candidate | Counts as a failed attempt (generic message with attempts remaining); the stored PIN format is validated at construction (exactly 4 ASCII digits). |
 
 ### Deposits and withdrawals
 
@@ -425,6 +428,11 @@ otherwise, setup is the demo seed: account
 4. Automated tests and CI: an xUnit suite in `csharp-atm.Tests/` covering
    the core scenarios above, built and run on GitHub Actions on every push
    to `main`.
+5. Security audit (2026-12-31): failed logins made indistinguishable for
+   known and unknown accounts, ASCII-only digits in account number and
+   PIN, holder names reject terminal control/bidi characters, `Money`
+   enforces two decimal places and reports overflow as a domain error,
+   Dependabot (NuGet, Actions) and a read-only CI token.
 
 All of it is study/portfolio work from December 2026 — no clients, no
 production use.

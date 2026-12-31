@@ -9,6 +9,7 @@ class Money
 
     public Money(decimal amount)
     {
+        if (amount != decimal.Round(amount, 2)) throw new ArgumentException("Amount must have at most two decimal places.");
         this.amount = amount;
     }
 
@@ -25,9 +26,17 @@ class Money
         return new Money(value);
     }
 
-    public Money Plus(Money other) => new Money(amount + other.amount);
+    public Money Plus(Money other)
+    {
+        try { return new Money(amount + other.amount); }
+        catch (OverflowException) { throw new InvalidOperationException("Amount is too large."); }
+    }
 
-    public Money Minus(Money other) => new Money(amount - other.amount);
+    public Money Minus(Money other)
+    {
+        try { return new Money(amount - other.amount); }
+        catch (OverflowException) { throw new InvalidOperationException("Amount is too large."); }
+    }
 
     public bool IsPositive() => amount > 0m;
 
